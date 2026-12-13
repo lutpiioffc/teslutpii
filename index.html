@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CHET FHET</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0a0a0f;--surface:rgba(255,255,255,.05);--surface-2:rgba(255,255,255,.08);--border:rgba(255,255,255,.1);--text:#fff;--text-dim:rgba(255,255,255,.6)}
+html,body{height:100%;font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(circle at 20% 20%,rgba(124,58,237,.15),transparent 40%),radial-gradient(circle at 80% 80%,rgba(236,72,153,.15),transparent 40%),radial-gradient(circle at 50% 50%,rgba(6,182,212,.08),transparent 60%);pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:900px;margin:0 auto}
+header{padding:16px 20px;display:flex;align-items:center;justify-content:space-between;background:rgba(10,10,15,.7);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);flex-shrink:0}
+.logo{font-size:22px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(135deg,#7c3aed,#ec4899,#06b6d4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;background-size:200% 200%;animation:gradient 3s ease infinite}
+@keyframes gradient{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+.header-right{display:flex;align-items:center;gap:12px}
+.user-chip{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--surface-2);border:1px solid var(--border);border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;transition:all .2s}
+.user-chip:hover{background:rgba(255,255,255,.12)}
+.avatar{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.status{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text-dim)}
+.dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:pulse 2s ease-in-out infinite}
+.dot.offline{background:#ef4444;box-shadow:0 0 8px #ef4444;animation:none}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+#messages{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px;scroll-behavior:smooth}
+#messages::-webkit-scrollbar{width:6px}
+#messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--text-dim);padding:40px}
+.empty-icon{font-size:64px;margin-bottom:16px;animation:float 3s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.empty h2{font-size:20px;color:var(--text);margin-bottom:8px}
+.empty p{font-size:14px;max-width:300px}
+.message{display:flex;gap:10px;animation:slideIn .3s cubic-bezier(.4,0,.2,1);max-width:85%}
+.message.self{align-self:flex-end;flex-direction:row-reverse}
+@keyframes slideIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.msg-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#fff}
+.msg-body{display:flex;flex-direction:column;gap:4px;min-width:0}
+.msg-name{font-size:12px;font-weight:600;opacity:.8;margin-left:4px}
+.message.self .msg-name{text-align:right;margin-left:0;margin-right:4px}
+.msg-bubble{padding:10px 14px;background:var(--surface-2);border:1px solid var(--border);border-radius:16px;border-top-left-radius:4px;font-size:14px;line-height:1.5;word-wrap:break-word;overflow-wrap:break-word;white-space:pre-wrap;backdrop-filter:blur(10px)}
+.message.self .msg-bubble{background:linear-gradient(135deg,rgba(124,58,237,.9),rgba(236,72,153,.9));border-color:transparent;border-top-left-radius:16px;border-top-right-radius:4px}
+.msg-bubble img{max-width:100%;max-height:300px;border-radius:10px;display:block;cursor:pointer}
+.msg-time{font-size:10px;opacity:.5;margin-top:2px;margin-left:4px}
+.message.self .msg-time{text-align:right;margin-left:0;margin-right:4px}
+#composer{padding:12px 20px 20px;background:rgba(10,10,15,.7);backdrop-filter:blur(20px);border-top:1px solid var(--border);flex-shrink:0}
+.composer-row{display:flex;gap:10px;align-items:flex-end;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:6px;transition:border-color .2s}
+.composer-row:focus-within{border-color:rgba(124,58,237,.5);box-shadow:0 0 0 3px rgba(124,58,237,.1)}
+#input{flex:1;background:transparent;border:none;outline:none;color:var(--text);font-family:inherit;font-size:15px;padding:10px 8px;resize:none;max-height:120px;line-height:1.4}
+#input::placeholder{color:var(--text-dim)}
+.btn{width:44px;height:44px;border-radius:50%;border:none;background:var(--surface-2);color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .2s;flex-shrink:0}
+.btn:hover{background:rgba(255,255,255,.15);transform:scale(1.05)}
+.btn:active{transform:scale(.95)}
+.btn.send{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff;box-shadow:0 4px 16px rgba(124,58,237,.4)}
+.btn.send:hover{box-shadow:0 6px 20px rgba(124,58,237,.6);transform:scale(1.05)}
+.btn.send:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.preview{display:none;margin-bottom:10px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;position:relative;width:fit-content;max-width:200px}
+.preview.active{display:block}
+.preview img{max-width:100%;max-height:150px;border-radius:10px;display:block}
+.preview-remove{position:absolute;top:-8px;right:-8px;width:26px;height:26px;border-radius:50%;background:#ef4444;color:#fff;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:bold}
+#file-input{display:none}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-overlay.active{display:flex}
+.modal{background:#15151f;border:1px solid var(--border);border-radius:20px;padding:24px;max-width:340px;width:100%;animation:modalIn .3s cubic-bezier(.4,0,.2,1)}
+@keyframes modalIn{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.modal h3{font-size:18px;margin-bottom:16px}
+.modal input{width:100%;padding:12px 14px;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--text);font-family:inherit;font-size:15px;outline:none;margin-bottom:12px}
+.modal input:focus{border-color:rgba(124,58,237,.5)}
+.modal-actions{display:flex;gap:8px}
+.modal-actions button{flex:1;padding:12px;border-radius:12px;border:none;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer;transition:all .2s}
+.btn-cancel{background:var(--surface-2);color:var(--text)}
+.btn-primary{background:linear-gradient(135deg,#7c3aed,#ec4899);color:#fff}
+.btn-primary:hover{filter:brightness(1.1)}
+.btn-cancel:hover{background:rgba(255,255,255,.15)}
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.95);display:none;align-items:center;justify-content:center;z-index:200;padding:20px;cursor:zoom-out}
+#lightbox.active{display:flex}
+#lightbox img{max-width:100%;max-height:100%;border-radius:8px;animation:modalIn .3s}
+@media(max-width:600px){.message{max-width:90%}header{padding:12px 16px}#composer{padding:10px 12px 16px}#messages{padding:16px 12px}}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <div class="logo">CHET FHET</div>
+    <div class="header-right">
+      <div class="status">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-text">Menghubungkan...</span>
+      </div>
+      <div class="user-chip" onclick="openNameModal()">
+        <div class="avatar" id="my-avatar">?</div>
+        <span id="my-name">Anonim</span>
+      </div>
+    </div>
+  </header>
+
+  <div id="messages">
+    <div class="empty" id="empty-state">
+      <div class="empty-icon">💬</div>
+      <h2>Belum ada pesan</h2>
+      <p>Kirim pesan pertamamu! Semua orang dengan aplikasi ini akan melihatnya.</p>
+    </div>
+  </div>
+
+  <div id="composer">
+    <div class="preview" id="preview">
+      <img id="preview-img" src="" alt="preview">
+      <button class="preview-remove" onclick="removeImage()">×</button>
+    </div>
+    <div class="composer-row">
+      <button class="btn" onclick="document.getElementById('file-input').click()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+      </button>
+      <textarea id="input" placeholder="Tulis pesan..." rows="1"></textarea>
+      <button class="btn send" id="send-btn" onclick="sendMessage()">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </div>
+    <input type="file" id="file-input" accept="image/*">
+  </div>
+</div>
+
+<div class="modal-overlay" id="name-modal">
+  <div class="modal">
+    <h3>Nama Kamu</h3>
+    <input type="text" id="name-input" maxlength="20" placeholder="Masukkan nama...">
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeNameModal()">Batal</button>
+      <button class="btn-primary" onclick="saveName()">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" onclick="this.classList.remove('active')">
+  <img id="lightbox-img" src="" alt="full">
+</div>
+
+<script>
+const TOPIC = 'chetfhet/global/v1';
+const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+
+let client = null;
+let myName = localStorage.getItem('chetfhet_name') || '';
+let pendingImage = null;
+const seenMessages = new Set();
+
+const adjectives=['Cepat','Lincah','Ceria','Berani','Cerdas','Keren','Santai','Gokil','Hoki','Sigap'];
+const animals=['Kucing','Harimau','Elang','Panda','Rubah','Serigala','Singa','Koala','Macan','Naga'];
+function randomName(){const a=adjectives[Math.floor(Math.random()*adjectives.length)];const b=animals[Math.floor(Math.random()*animals.length)];return `${a}${b}${Math.floor(Math.random()*99)+1}`;}
+
+function hashColor(str){let h=0;for(let i=0;i<str.length;i++)h=str.charCodeAt(i)+((h<<5)-h);return `hsl(${Math.abs(h)%360},65%,55%)`;}
+function getInitial(n){return n.charAt(0).toUpperCase();}
+
+function connect(){
+  const clientId='cf_'+Math.random().toString(16).substr(2,10);
+  client=mqtt.connect(BROKER,{clientId,clean:true,reconnectPeriod:3000,connectTimeout:10000,keepalive:30});
+  client.on('connect',()=>{setStatus(true);client.subscribe(TOPIC,{qos:0});});
+  client.on('reconnect',()=>setStatus(false));
+  client.on('close',()=>setStatus(false));
+  client.on('error',(e)=>{console.error('MQTT',e);setStatus(false);});
+  client.on('message',(topic,payload)=>{if(topic!==TOPIC)return;try{handleIncoming(JSON.parse(payload.toString()));}catch(e){console.error(e);}});
+}
+
+function setStatus(online){
+  const dot=document.getElementById('status-dot'),t=document.getElementById('status-text');
+  if(online){dot.classList.remove('offline');t.textContent='Online';}
+  else{dot.classList.add('offline');t.textContent='Offline';}
+}
+
+function handleIncoming(data){
+  if(!data||!data.id)return;
+  if(seenMessages.has(data.id))return;
+  seenMessages.add(data.id);
+  if(seenMessages.size>500){seenMessages.delete(seenMessages.values().next().value);}
+  renderMessage(data,false);
+}
+
+function renderMessage(data,isSelf){
+  const c=document.getElementById('messages');
+  const empty=document.getElementById('empty-state');
+  if(empty)empty.remove();
+
+  const msgEl=document.createElement('div');
+  msgEl.className='message'+(isSelf?' self':'');
+
+  const av=document.createElement('div');
+  av.className='msg-avatar';
+  av.style.background=hashColor(data.user);
+  av.textContent=getInitial(data.user);
+
+  const body=document.createElement('div');
+  body.className='msg-body';
+
+  const name=document.createElement('div');
+  name.className='msg-name';
+  name.textContent=isSelf?'Kamu':data.user;
+  name.style.color=isSelf?'#a78bfa':hashColor(data.user);
+
+  const bubble=document.createElement('div');
+  bubble.className='msg-bubble';
+
+  if(data.text){const t=document.createElement('div');t.textContent=data.text;bubble.appendChild(t);}
+  if(data.image){
+    const img=document.createElement('img');
+    img.src=data.image;img.loading='lazy';
+    img.onclick=()=>openLightbox(data.image);
+    if(data.text)img.style.marginTop='8px';
+    bubble.appendChild(img);
+  }
+
+  const time=document.createElement('div');
+  time.className='msg-time';
+  time.textContent=formatTime(data.time);
+
+  body.appendChild(name);body.appendChild(bubble);body.appendChild(time);
+  msgEl.appendChild(av);msgEl.appendChild(body);
+  c.appendChild(msgEl);
+
+  const nearBottom=c.scrollHeight-c.scrollTop-c.clientHeight<200;
+  if(nearBottom||isSelf){requestAnimationFrame(()=>{c.scrollTop=c.scrollHeight;});}
+}
+
+function formatTime(ts){const d=new Date(ts);return d.getHours().toString().padStart(2,'0')+':'+d.getMinutes().toString().padStart(2,'0');}
+
+function sendMessage(){
+  const input=document.getElementById('input');
+  const text=input.value.trim();
+  if(!text&&!pendingImage)return;
+  if(!client||!client.connected){alert('Belum terhubung ke server. Coba lagi sebentar.');return;}
+  const msg={id:Date.now()+'_'+Math.random().toString(36).substr(2,9),user:myName,text:text||null,image:pendingImage||null,time:Date.now()};
+  client.publish(TOPIC,JSON.stringify(msg),{qos:0});
+  seenMessages.add(msg.id);
+  renderMessage(msg,true);
+  input.value='';input.style.height='auto';
+  removeImage();updateSendButton();
+}
+
+document.getElementById('file-input').addEventListener('change',async(e)=>{
+  const file=e.target.files[0];
+  if(!file)return;
+  if(!file.type.startsWith('image/')){alert('Hanya file gambar yang didukung');return;}
+  try{
+    const resized=await resizeImage(file,900,0.7);
+    pendingImage=resized;
+    document.getElementById('preview-img').src=resized;
+    document.getElementById('preview').classList.add('active');
+    updateSendButton();
+  }catch(err){console.error(err);alert('Gagal memproses gambar');}
+  e.target.value='';
+});
+
+function resizeImage(file,maxDim,quality){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=(e)=>{
+      const img=new Image();
+      img.onload=()=>{
+        let w=img.width,h=img.height;
+        if(w>h&&w>maxDim){h=Math.round(h*maxDim/w);w=maxDim;}
+        else if(h>maxDim){w=Math.round(w*maxDim/h);h=maxDim;}
+        const canvas=document.createElement('canvas');
+        canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        let out=canvas.toDataURL('image/jpeg',quality);
+        if(out.length>200000){
+          const c2=document.createElement('canvas');
+          c2.width=Math.round(w*0.6);c2.height=Math.round(h*0.6);
+          c2.getContext('2d').drawImage(canvas,0,0,c2.width,c2.height);
+          out=c2.toDataURL('image/jpeg',0.5);
+        }
+        resolve(out);
+      };
+      img.onerror=reject;
+      img.src=e.target.result;
+    };
+    r.onerror=reject;r.readAsDataURL(file);
+  });
+}
+
+function removeImage(){pendingImage=null;document.getElementById('preview').classList.remove('active');document.getElementById('preview-img').src='';updateSendButton();}
+function openLightbox(src){document.getElementById('lightbox-img').src=src;document.getElementById('lightbox').classList.add('active');}
+
+function openNameModal(){document.getElementById('name-input').value=myName;document.getElementById('name-modal').classList.add('active');setTimeout(()=>document.getElementById('name-input').focus(),100);}
+function closeNameModal(){document.getElementById('name-modal').classList.remove('active');}
+function saveName(){const v=document.getElementById('name-input').value.trim();if(v){myName=v.slice(0,20);localStorage.setItem('chetfhet_name',myName);updateMyUI();}closeNameModal();}
+function updateMyUI(){
+  document.getElementById('my-name').textContent=myName;
+  const av=document.getElementById('my-avatar');
+  av.textContent=getInitial(myName);av.style.background=hashColor(myName);
+}
+
+const inputEl=document.getElementById('input');
+inputEl.addEventListener('input',()=>{inputEl.style.height='auto';inputEl.style.height=Math.min(inputEl.scrollHeight,120)+'px';updateSendButton();});
+inputEl.addEventListener('keydown',(e)=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});
+document.getElementById('name-input').addEventListener('keydown',(e)=>{if(e.key==='Enter')saveName();});
+function updateSendButton(){const has=inputEl.value.trim()||pendingImage;document.getElementById('send-btn').disabled=!has;}
+
+function init(){
+  if(!myName){myName=randomName();localStorage.setItem('chetfhet_name',myName);}
+  updateMyUI();
+  connect();
+  updateSendButton();
+}
+init();
+</script>
+</body>
+</html>
